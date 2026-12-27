@@ -46,6 +46,10 @@ Because your localized software does not use the PO files directly but the MO
 files compiled from them, the unhelpful metadata can be removed. Which is
 exactly what `sanpo` does.
 
+`sanpo` uses `polib` to distinguish the header from the messages. Only the
+header is cleaned. Translation text, comments and line wrapping are preserved
+even if a message contains an example of a metadata field.
+
 A typical build chain would look like this:
 
 1. gettext - collect PO file

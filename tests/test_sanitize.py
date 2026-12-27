@@ -48,3 +48,46 @@ class TransformFileTest(PoFileTest):
 def test_fails_on_int_po_file():
     with pytest.raises(TypeError, match="po_path must be a Path or str, but is <class 'int'>: 123"):
         sanitize_file(123)
+
+
+def test_header_like_text_in_messages_is_preserved(tmp_path):
+    path = tmp_path / "messages.po"
+    header = '# Project translations\r\n#, fuzzy\r\nmsgid ""\r\nmsgstr ""\r\n"Language: de\\n"\r\n'
+    date = '"PO-Revision-Date: 2025-01-01\\n"\r\n'
+    entries = (
+        "\r\n#. A field name in the documentation\r\n#: docs.py:5\r\n"
+        'msgctxt "example"\r\nmsgid ""\r\n"POT-Creation-Date: example\\n"\r\n'
+        'msgstr ""\r\n"PO-Revision-Date: Beispiel\\n"\r\n'
+        '\r\nmsgid "example"\r\nmsgid_plural "examples"\r\n'
+        'msgstr[0] "Beispiel"\r\nmsgstr[1] "Beispiele"\r\n'
+    )
+    path.write_bytes((header + date + entries).encode())
+    sanitize_file(path)
+    assert path.read_bytes() == (header + entries).encode()
+    sanitize_file(path)
+    assert path.read_bytes() == (header + entries).encode()
+
+
+def test_file_without_header(tmp_path):
+    path = tmp_path / "no-header.po"
+    contents = 'msgid "example"\nmsgstr ""\n"PO-Revision-Date: sample\\n"\n'
+    path.write_text(contents, encoding="utf-8")
+    sanitize_file(path)
+    assert path.read_text(encoding="utf-8") == contents
+
+
+def test_header_without_messages(tmp_path):
+    path = tmp_path / "header-only.po"
+    header = 'msgid ""\nmsgstr ""\n"Language: en\\n"\n'
+    path.write_text(header + '"POT-Creation-Date: 2025-01-01\\n"\n', encoding="utf-8")
+    sanitize_file(path)
+    assert path.read_text(encoding="utf-8") == header
+
+
+def test_invalid_po_is_not_overwritten(tmp_path):
+    path = tmp_path / "invalid.po"
+    contents = 'msgid ""\nmsgstr ""\n"POT-Creation-Date: 2025-01-01\\n"\n\ninvalid directive\n'
+    path.write_text(contents, encoding="utf-8")
+    with pytest.raises(OSError, match="Syntax error"):
+        sanitize_file(path)
+    assert path.read_text(encoding="utf-8") == contents
